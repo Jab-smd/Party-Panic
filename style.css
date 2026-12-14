@@ -1,0 +1,453 @@
+:root {
+  --bg: #1b0b2e;
+  --panel: #2b1552;
+  --orange: #ff8a1f;
+  --cyan: #22d3ee;
+  --purple: #a855f7;
+  --text: #fff7ee;
+  --muted: #c9b8e8;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: radial-gradient(circle at top, #3d1c70 0%, var(--bg) 65%);
+  color: var(--text);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input { user-select: text; -webkit-user-select: text; }
+
+/* dvh = the visible height on phones (shrinks when the browser bar or keyboard shows) */
+@supports (height: 100dvh) {
+  html, body { height: 100dvh; }
+}
+
+/* Safe areas keep content out from under the notch, status bar and gesture bar.
+   The --safe-area-inset-* variables are a fallback some Android WebViews provide. */
+#game-root {
+  height: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding-top: max(14px, env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  padding-bottom: max(14px, env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  padding-left: max(14px, env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ---------- Screens and layout ---------- */
+.screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+  padding-bottom: 12px;
+}
+
+.mode-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--orange);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.panel {
+  background: var(--panel);
+  border-radius: 24px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+}
+
+.row { display: flex; gap: 8px; }
+.center { text-align: center; }
+.muted { color: var(--muted); margin: 0; }
+h3 { margin: 0; font-size: 1.4rem; }
+p { margin: 0; line-height: 1.4; }
+
+.round-tag {
+  text-align: center;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-weight: 800;
+}
+
+.big-score { font-size: 2.2rem; font-weight: 900; color: var(--orange); }
+.big-timer { font-size: 2rem; font-weight: 900; color: var(--cyan); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #1b0b2e;
+  border: 0;
+  border-radius: 18px;
+  padding: 12px 16px;
+  min-height: 54px;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s, box-shadow 0.08s, opacity 0.2s;
+  touch-action: manipulation;
+}
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+.btn-primary { background: var(--orange); }
+.btn-cyan { background: var(--cyan); }
+.btn-purple { background: var(--purple); color: #fff; }
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  min-height: 44px;
+  font-size: 0.95rem;
+  padding: 8px 12px;
+}
+.btn-ghost:active { transform: none; }
+.btn-block { width: 100%; }
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: #1b0b2e;
+  color: var(--text);
+  outline: none;
+}
+.text-input:focus { border-color: var(--cyan); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.chip {
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.95rem;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 2px solid var(--purple);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.chip-on { background: var(--purple); color: #fff; }
+
+/* ---------- Menu ---------- */
+.menu { justify-content: flex-start; }
+/* auto margins centre the menu when it fits and collapse to 0 when it does not,
+   so a short (landscape) screen can still scroll to the very top */
+.menu > :first-child { margin-top: auto; }
+.menu > :last-child { margin-bottom: auto; }
+.logo { text-align: center; padding: 8px 0 4px; }
+.logo-main {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  background: linear-gradient(90deg, var(--orange), #ff4fa3, var(--cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35));
+  animation: bob 2.4s ease-in-out infinite;
+}
+.logo-sub { color: var(--muted); margin-top: 4px; font-size: 1rem; }
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.mode-tile {
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  border: 0;
+  border-radius: 22px;
+  padding: 16px 14px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.35);
+  transition: transform 0.1s;
+  touch-action: manipulation;
+}
+.mode-tile:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.tile-chaos { background: linear-gradient(160deg, #ff8a1f, #ff4fa3); }
+.tile-spy { background: linear-gradient(160deg, #22d3ee, #3b82f6); }
+.tile-reflex { background: linear-gradient(160deg, #a855f7, #6d28d9); }
+.tile-mayhem { background: linear-gradient(160deg, #facc15, #f97316); color: #1b0b2e; }
+.tile-icon { font-size: 2.2rem; }
+.tile-title { font-weight: 900; font-size: 1.05rem; line-height: 1.15; }
+.tile-blurb { font-size: 0.85rem; opacity: 0.9; }
+.footer-note { text-align: center; color: var(--muted); font-size: 0.85rem; }
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+/* ---------- Chaos Cards ---------- */
+.card-box { min-height: 260px; display: flex; }
+.card {
+  flex: 1;
+  border-radius: 26px;
+  padding: 26px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+  animation: cardIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.card-text { font-size: 1.45rem; font-weight: 800; line-height: 1.3; }
+.card-tag {
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+.card-empty { background: var(--panel); color: var(--muted); font-size: 1.2rem; font-weight: 700; animation: none; }
+.card-silly { background: linear-gradient(145deg, #ff8a1f, #ff3d7f); }
+.card-challenge { background: linear-gradient(145deg, #22d3ee, #2563eb); }
+.card-question { background: linear-gradient(145deg, #a855f7, #6d28d9); }
+.card-group { background: linear-gradient(145deg, #facc15, #f97316); }
+.card-animal { background: linear-gradient(145deg, #22c55e, #0ea5e9); }
+
+@keyframes cardIn {
+  from { transform: rotateY(90deg) scale(0.9); opacity: 0; }
+  to { transform: rotateY(0) scale(1); opacity: 1; }
+}
+
+/* ---------- Who's the Spy ---------- */
+.secret {
+  min-height: 150px;
+  border-radius: 20px;
+  border: 3px dashed rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: pre-line;
+  font-size: 1.3rem;
+  font-weight: 800;
+  padding: 14px;
+  color: var(--muted);
+}
+.secret.shown {
+  border-style: solid;
+  border-color: var(--orange);
+  color: #fff;
+  background: rgba(255, 138, 31, 0.15);
+  font-size: 1.6rem;
+}
+.vote-list { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Reflex Rivals ---------- */
+.mode-list { display: flex; flex-direction: column; gap: 12px; }
+.game-option {
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--panel);
+  border: 0;
+  border-radius: 22px;
+  padding: 16px 18px;
+  cursor: pointer;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  touch-action: manipulation;
+}
+.game-option h3 { color: var(--cyan); }
+.game-option:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3); }
+
+.stage { flex: 1; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+
+.react-box {
+  font: inherit;
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: #fff;
+  border: 0;
+  border-radius: 26px;
+  min-height: 260px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+}
+.react-wait { background: #dc2626; }
+.react-go { background: #22c55e; }
+.react-fail { background: #7f1d1d; }
+.react-done { background: var(--purple); }
+
+.finger-btn {
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 900;
+  color: #1b0b2e;
+  border: 0;
+  border-radius: 28px;
+  min-height: 280px;
+  background: var(--cyan);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.finger-btn:disabled { background: #3b2a66; color: var(--muted); cursor: default; }
+.finger-btn:not(:disabled):active { transform: scale(0.98); }
+
+.pad-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  max-width: 340px;
+  align-self: center;
+}
+.pad {
+  border: 0;
+  border-radius: 24px;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.12s, transform 0.12s;
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.3);
+  touch-action: manipulation;
+}
+.pad.lit { opacity: 1; transform: scale(1.04); filter: brightness(1.35); }
+
+.score-row {
+  font-size: 1.1rem;
+  font-weight: 700;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- Mini Mayhem ---------- */
+.move-row { display: flex; gap: 10px; justify-content: center; }
+.move-btn {
+  font-size: 2.4rem;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--orange);
+  box-shadow: 0 7px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.move-btn:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.vs-row { text-align: center; font-size: 1.3rem; font-weight: 800; }
+
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mem-card {
+  font: inherit;
+  font-size: 1.7rem;
+  aspect-ratio: 3 / 4;
+  border: 0;
+  border-radius: 14px;
+  background: var(--purple);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
+  padding: 0;
+}
+.mem-card.open { background: #fff7ee; }
+.mem-card.matched { background: #22c55e; opacity: 0.85; }
+
+.guess-log { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
+.log-row {
+  font-size: 0.95rem;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 360px) {
+  .logo-main { font-size: 2.1rem; }
+  .card-text { font-size: 1.2rem; }
+  .memory-grid { gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .logo-main { animation: none; }
+}
+
+/* ---------- Chaos Cards: skip banner and hint (Phase 1) ---------- */
+.notice {
+  text-align: center;
+  font-weight: 800;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(34, 211, 238, 0.18);
+  border: 2px solid var(--cyan);
+  color: var(--text);
+}
+.notice[hidden] { display: none; }
+.card-hint { font-size: 0.8rem; opacity: 0.8; text-shadow: none; }
+
+/* ---------- Mobile polish (Phase 1, Batch 3) ---------- */
+/* Long names or words wrap instead of running off the screen. */
+h2, h3, p, .chip, .btn, .tile-title, .tile-blurb, .score-row, .log-row, .card-text {
+  overflow-wrap: anywhere;
+}
+
+/* Short screens such as a phone held sideways: make the big areas smaller so they fit. */
+@media (max-height: 520px) {
+  .logo-main { font-size: 2rem; }
+  .mode-tile { min-height: 110px; }
+  .card-box { min-height: 170px; }
+  .react-box { min-height: 150px; }
+  .finger-btn { min-height: 150px; }
+  .pad-grid { max-width: 200px; }
+  .secret { min-height: 100px; }
+}
