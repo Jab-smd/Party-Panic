@@ -16,7 +16,11 @@
     </style>
 
 
+    <!-- Launch screen. Phones older than Android 12 show the splash.png image.
+         Android 12 and newer show the icon below on the background colour. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
     </style>
 </resources>
