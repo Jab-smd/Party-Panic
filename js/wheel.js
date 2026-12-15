@@ -11,8 +11,10 @@ const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 12;
 const MAX_LABEL = 22;
 const BUTTON_SPEED = 2.1;   // degrees per millisecond at the start of a button spin
-const MIN_FLICK = 0.35;     // slower than this when you let go = just turning the wheel, no spin
+const MIN_SWIPE_DEG = 12;   // turning the wheel less than this by hand counts as a tap, not a spin
+const MIN_FLICK = 0.6;      // a gentle swipe still spins at least this fast (degrees per millisecond)
 const MAX_FLICK = 6;        // the hardest flick counts as this fast
+const SPEED_WINDOW = 120;   // how many ms of finger movement before letting go set the spin speed
 const mod360 = (deg) => ((deg % 360) + 360) % 360;
 
 const COLORS = ['#ff8a1f', '#22d3ee', '#a855f7', '#ff4fa3', '#facc15', '#22c55e', '#3b82f6', '#f97316'];
@@ -291,11 +293,14 @@ export function start(root, goHome) {
       // starting speed is 4 x distance / duration, so the distance follows from speed and time.
       const dir = speed < 0 ? -1 : 1;
       const power = Math.min(Math.abs(speed), MAX_FLICK);
-      const duration = Math.max(3000, Math.min(6500, 2600 + power * 900));
-      const turns = Math.max(2, Math.floor((power * duration / 4) / 360));
+      const guess = Math.max(3000, Math.min(6500, 2600 + power * 900));
+      const turns = Math.max(2, Math.floor((power * guess / 4) / 360));
       const from = rotation;
       const extra = dir > 0 ? mod360(targetMod - mod360(from)) : mod360(mod360(from) - targetMod);
-      const to = from + dir * (turns * 360 + extra);
+      const distance = turns * 360 + extra;
+      const to = from + dir * distance;
+      // Pick the time so the wheel starts exactly as fast as the finger left it (no jump).
+      const duration = Math.max(2500, Math.min(7000, (4 * distance) / power));
 
       const done = () => {
         rotation = mod360(to);
@@ -357,7 +362,7 @@ export function start(root, goHome) {
       e.preventDefault();
       try { wrap.setPointerCapture(e.pointerId); } catch { /* older WebViews: fine without */ }
       const now = performance.now();
-      drag = { pointerId: e.pointerId, angle: fingerAngle(e), samples: [{ t: now, rot: rotation }], lastIndex: indexAt(rotation), lastTickAt: 0, moved: 0 };
+      drag = { pointerId: e.pointerId, angle: fingerAngle(e), startRot: rotation, samples: [{ t: now, rot: rotation }], lastIndex: indexAt(rotation), lastTickAt: 0, moved: 0 };
     });
 
     wrap.addEventListener('pointermove', (e) => {
@@ -372,7 +377,7 @@ export function start(root, goHome) {
       canvas.style.transform = `rotate(${rotation}deg)`;
       const now = performance.now();
       drag.samples.push({ t: now, rot: rotation });
-      while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift(); // keep the last 0.1 s
+      while (drag.samples.length > 2 && now - drag.samples[0].t > SPEED_WINDOW) drag.samples.shift();
       const idx = indexAt(rotation);
       if (idx !== drag.lastIndex) {
         drag.lastIndex = idx;
@@ -382,15 +387,16 @@ export function start(root, goHome) {
 
     const release = (e) => {
       if (!drag || e.pointerId !== drag.pointerId) return;
-      const { samples, moved } = drag;
+      const { samples, moved, startRot } = drag;
       drag = null;
-      const now = performance.now();
+      if (moved < MIN_SWIPE_DEG) return; // just a touch, not a swipe
+      // Speed of the finger just before letting go. Fingers slow down as they lift off,
+      // so any swipe still spins: at least MIN_FLICK, in the direction it was going.
       const first = samples[0];
       const last = samples[samples.length - 1];
-      // A finger that stopped before letting go is not a flick.
-      const speed = now - last.t > 80 || last.t === first.t ? 0 : (last.rot - first.rot) / (last.t - first.t);
-      if (Math.abs(speed) >= MIN_FLICK) spin(speed);
-      else if (moved > 20) result.replaceChildren(el('p', 'muted center', 'Flick it faster to make it spin! 💨'));
+      const recent = last.t > first.t ? (last.rot - first.rot) / (last.t - first.t) : 0;
+      const dir = Math.abs(recent) > 0.02 ? Math.sign(recent) : Math.sign(rotation - startRot) || 1;
+      spin(dir * Math.max(Math.abs(recent), MIN_FLICK));
     };
     wrap.addEventListener('pointerup', release);
     wrap.addEventListener('pointercancel', release);

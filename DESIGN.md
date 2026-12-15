@@ -28,7 +28,7 @@ Phase 3, part 2 (phone polish):
 - Players are remembered (localStorage "pp-players"): every name screen starts with the last group, so "Start" is one tap. "Clear all names" empties it.
 - Vibration (@capacitor/haptics): every sound has a matching buzz (BUZZ_FOR in js/sound.js), with its own ON/OFF switch on the menu. Works with sound off.
 - Screen stays awake while the app is open (FLAG_KEEP_SCREEN_ON in MainActivity.java).
-- Spin the Wheel: grab and flick the wheel; a harder flick spins longer, in the flick's direction. The winner is still chosen fairly first.
+- Spin the Wheel: grab and swipe the wheel; letting go always carries on into a spin that starts at the finger's speed (a gentle swipe still spins). A harder flick spins longer, in the swipe's direction. A plain tap does nothing. The winner is still chosen fairly first.
 - Building from the terminal needs JDK 21 (Android Studio's own Java 25 is too new for Gradle 8.14): JAVA_HOME = %USERPROFILE%\.jdks\jbr-21.0.11.
 
 Phase 4 (visual polish):
