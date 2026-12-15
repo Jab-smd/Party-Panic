@@ -4,7 +4,7 @@
 //   Every wheel can be edited, and a winner can be taken off the wheel for the next spin.
 import { el, button, header, screen, panel, playerSetup, randomInt } from './ui.js';
 import { sfx } from './sound.js';
-import { reducedMotion, celebrate, reaction } from './fx.js';
+import { celebrate, reaction } from './fx.js';
 
 const STORE_KEY = 'pp-my-wheel';
 const MIN_OPTIONS = 2;
@@ -312,11 +312,8 @@ export function start(root, goHome) {
         announce(options[pick]);
       };
 
-      if (reducedMotion()) {
-        rotation = to;
-        return done();
-      }
-
+      // The wheel always spins, even with the phone's "reduce motion / remove animations" setting on
+      // (power-saving mode turns that on for many phones): watching it spin is the whole game.
       const t0 = performance.now();
       let lastIndex = indexAt(from);
       let lastTickAt = 0;
