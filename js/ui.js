@@ -1,4 +1,5 @@
 // Small shared helpers for building screens with plain DOM calls.
+import { soundToggle } from './sound.js';
 
 export function el(tag, cls = '', text = '') {
   const node = document.createElement(tag);
@@ -22,7 +23,7 @@ export function screen(...children) {
 
 export function header(title, onBack) {
   const h = el('div', 'mode-header');
-  h.append(button('← Menu', onBack, 'ghost'), el('h2', 'mode-title', title));
+  h.append(button('← Menu', onBack, 'ghost'), el('h2', 'mode-title', title), soundToggle('icon'));
   return h;
 }
 

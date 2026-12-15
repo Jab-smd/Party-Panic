@@ -11,3 +11,14 @@ Phase 1 status (fixes before Android packaging):
 
 Still to check on real phones: safe-area spacing on Android (we confirm this once the app runs in the emulator), keyboard behaviour, touch feel.
 Next: Capacitor / Android packaging, then sounds.
+
+Visual polish (Phase 2):
+- Batch 1 done: app icon and splash screen (files live in android/app/src/main/res/).
+- Batch 2 done: screen fade-ins, menu tile pop, button press feedback, card slide for Skip, animated results, confetti on wins (js/fx.js). Only transform/opacity are animated. "Reduce motion" turns it all off.
+- Batch 3 done: sound effects (js/sound.js). All sounds are synthesized with Web Audio, no audio files. ON/OFF switch on the main menu and in every game header; the choice is remembered on the phone. Spy role reveal and RPS picks use the same sound for everyone, so sound never gives a secret away.
+
+Phase 3 (fun and feedback):
+- Sounds vary: each button type has its own sound (go, next, pick, back, chip, menu option), small random pitch changes on repeated sounds, and wins rotate between 4 fanfares. Spies winning has its own sneaky tune.
+- Result reactions (reaction() in js/fx.js): a big emoji, a fun line, a mood sound and floating emojis. Five moods: legend, great, good, meh, oops. Used for Reflex turns and results, RPS rounds, Memory Match (combos and solo rating), Number Guess (hot/cold hints, winner always positive), Spy eliminations and endings, and Chaos Cards every 5th card.
+- Reaction Test: slower than 300 ms shows 💩 and plays a sad horn (SLOW_MS in js/reflex.js).
+- New mode SPIN THE WHEEL (js/wheel.js): ready-made wheels (food, what to do today, silly dares, ask the wheel), "Who's the lucky one?" from typed names, and "My wheel" with your own 2-12 options saved on the phone. Any wheel can be edited; "Remove it & spin again" takes the winner off for picking an order. The winner is chosen fairly first, then the wheel animates to it.

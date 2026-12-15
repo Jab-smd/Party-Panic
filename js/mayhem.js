@@ -1,10 +1,12 @@
 // MINI MAYHEM: a small menu of quick party games.
 import { el, button, header, screen, panel, playerSetup, shuffle } from './ui.js';
+import { celebrate, reaction, emojiBurst } from './fx.js';
+import { sfx } from './sound.js';
 
 const MOVES = [
-  { id: 'rock', icon: '✊', beats: 'scissors' },
-  { id: 'paper', icon: '✋', beats: 'rock' },
-  { id: 'scissors', icon: '✌️', beats: 'paper' }
+  { id: 'rock', icon: '✊', beats: 'scissors', verb: 'Rock smashes scissors!' },
+  { id: 'paper', icon: '✋', beats: 'rock', verb: 'Paper wraps up rock!' },
+  { id: 'scissors', icon: '✌️', beats: 'paper', verb: 'Scissors snip paper!' }
 ];
 const EMOJIS = ['🍕', '🎈', '🚀', '🐸', '🌈', '⭐', '🍩', '🎸'];
 
@@ -68,6 +70,7 @@ function runRps({ show, menu }) {
         if (chosen) return;
         chosen = true;
         picks[p] = m;
+        sfx('lock');
         if (p === 0) cover();
         else reveal();
       });
@@ -105,15 +108,24 @@ function runRps({ show, menu }) {
       );
     }
 
+    // The clash/tie sound (or the win fanfare) already plays, so the reaction stays quiet.
+    const rx = matchOver
+      ? reaction('legend', { line: `${names[winner]} is the champion!`, sound: false })
+      : winner < 0
+        ? reaction('good', { emoji: '🤝', line: 'Great minds think alike!', sound: false })
+        : reaction('great', { emoji: picks[winner].icon, line: picks[winner].verb, sound: false });
     show(panel(
       el('h3', 'center', winner < 0 ? "It's a tie!" : `${names[winner]} wins the round!`),
       el('div', 'vs-row', `${a.icon}  vs  ${b.icon}`),
+      rx,
       el('p', 'center big-score', `${score[0]} : ${score[1]}`),
       matchOver
-        ? el('h3', 'center', `🏆 ${names[score[0] >= 3 ? 0 : 1]} wins the match!`)
+        ? el('h3', 'center result-title', `🏆 ${names[score[0] >= 3 ? 0 : 1]} wins the match!`)
         : el('p', 'muted center', 'First to 3 round wins takes the match.'),
       next
     ));
+    if (matchOver) celebrate();
+    else sfx(winner < 0 ? 'tie' : 'clash');
   }
 
   play();
@@ -135,6 +147,8 @@ function runMemory({ show, menu, later }) {
     let first = null;   // { card, btn }
     let locked = false;
     let matched = 0;
+    let misses = 0;  // wrong pairs, used to rate a solo game
+    let streak = 0;  // matches in a row by the same player
 
     const info = el('p', 'center muted');
     const grid = el('div', 'memory-grid');
@@ -159,6 +173,7 @@ function runMemory({ show, menu, later }) {
       if (locked || card.open || card.done) return;
       card.open = true;
       setFace(btn, card, true);
+      sfx('flip');
 
       if (!first) {
         first = { card, btn };
@@ -177,12 +192,22 @@ function runMemory({ show, menu, later }) {
         first = null;
         locked = false;
         renderInfo();
-        if (matched === deck.length) finish();
+        streak += 1;
+        if (matched === deck.length) finish(); // finish() plays the win sound
+        else if (streak >= 2) {
+          // Combo! Several matches in a row get a bigger sound and a few flames.
+          sfx('milestone');
+          emojiBurst(['🔥', '⚡', '🤩'], 4 + streak * 2);
+          info.textContent = `🔥 ${streak} in a row! ${info.textContent}`;
+        } else sfx('match');
         return;
       }
 
       const a = first;
       first = null;
+      misses += 1;
+      streak = 0;
+      later(350, () => sfx('miss'));
       later(800, () => {
         a.card.open = false;
         card.open = false;
@@ -200,12 +225,22 @@ function runMemory({ show, menu, later }) {
       const headline = winners.length === 1
         ? `🏆 ${winners[0]} wins!`
         : `🤝 It's a tie: ${winners.join(' & ')}`;
+      // Solo: rate the game by how few wrong pairs it took. Groups: cheer for the winner.
+      const solo = names.length === 1;
+      const mood = !solo ? 'legend'
+        : misses <= 4 ? 'legend' : misses <= 8 ? 'great' : misses <= 12 ? 'good' : misses <= 18 ? 'meh' : 'oops';
+      const party = mood === 'legend' || mood === 'great';
       show(panel(
-        el('h3', 'center', headline),
+        el('h3', 'center result-title', solo ? `🧠 All pairs found!` : headline),
+        reaction(mood, {
+          line: solo ? `${misses} wrong guess${misses === 1 ? '' : 'es'}. ${mood === 'legend' ? 'Memory master!' : ''}`.trim() : undefined,
+          sound: !party
+        }),
         el('p', 'center', names.map((n, i) => `${n}: ${scores[i]} pair${scores[i] === 1 ? '' : 's'}`).join('  ·  ')),
         button('Play again', () => beginBoard(names), 'primary'),
         button('All games', menu, 'ghost')
       ));
+      if (party) celebrate();
     }
 
     renderInfo();
@@ -245,27 +280,38 @@ function runGuess({ show, menu }) {
       const n = Number(input.value);
       if (input.value.trim() === '' || !Number.isInteger(n) || n < 1 || n > 100) {
         msg.textContent = 'Type a whole number from 1 to 100.';
+        sfx('error');
         return;
       }
       if (tried.has(n)) {
         msg.textContent = `${n} was already guessed. Try a different number!`;
         input.select();
+        sfx('error');
         return;
       }
       tried.add(n);
       msg.textContent = '';
       guesses += 1;
       if (n === secret) {
+        // The winner always gets a happy reaction; it just gets bigger the faster it was found.
+        const mood = guesses <= 3 ? 'legend' : guesses <= 6 ? 'great' : 'good';
+        const line = mood === 'legend' ? 'Mind reader! 🔮' : guesses > 10 ? 'Took a while, but you got it! 😅' : undefined;
         show(panel(
-          el('h3', 'center', `🎉 ${names[turn]} wins!`),
+          el('h3', 'center result-title', `🎉 ${names[turn]} wins!`),
+          reaction(mood, { line, sound: false }),
           el('p', 'center', `The number was ${secret}. It took ${guesses} guess${guesses === 1 ? '' : 'es'}.`),
           button('Play again', () => beginGuess(names), 'primary'),
           button('All games', menu, 'ghost')
         ));
+        celebrate();
         return;
       }
       const dir = n < secret ? 'Higher ⬆️' : 'Lower ⬇️';
-      log.prepend(el('div', 'log-row', `${names[turn]} guessed ${n}: ${dir}`));
+      sfx(n < secret ? 'higher' : 'lower');
+      // Hot / cold hint so younger players get a feel for how close they are.
+      const gap = Math.abs(n - secret);
+      const heat = gap <= 3 ? '🔥 Super hot!' : gap <= 10 ? '♨️ Warm' : gap <= 25 ? '🌤️ Cool' : '🥶 Freezing!';
+      log.prepend(el('div', 'log-row', `${names[turn]} guessed ${n}: ${dir}  ${heat}`));
       turn = (turn + 1) % names.length;
       hint.textContent = `${names[turn]}'s turn`;
       input.value = '';
@@ -274,7 +320,9 @@ function runGuess({ show, menu }) {
 
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
     const row = el('div', 'row');
-    row.append(input, button('Guess ➜', submit, 'cyan'));
+    const guessBtn = button('Guess ➜', submit, 'cyan');
+    guessBtn.dataset.quiet = ''; // the result of the guess makes the sound
+    row.append(input, guessBtn);
     show(panel(hint, row, msg, log));
     input.focus();
   }

@@ -1,8 +1,11 @@
 import { el } from './js/ui.js';
+import { reducedMotion } from './js/fx.js';
+import { sfx, soundToggle } from './js/sound.js';
 import * as chaos from './js/chaos.js';
 import * as spy from './js/spy.js';
 import * as reflex from './js/reflex.js';
 import * as mayhem from './js/mayhem.js';
+import * as wheel from './js/wheel.js';
 
 const root = document.getElementById('game-root');
 
@@ -11,7 +14,10 @@ const MODES = [
   { id: 'spy', title: "WHO'S THE SPY?", blurb: 'Give clues, bluff and vote', icon: '🕵️', mod: spy },
   { id: 'reflex', title: 'REFLEX RIVALS', blurb: 'Fast hands and sharp memory', icon: '⚡', mod: reflex },
   { id: 'mayhem', title: 'MINI MAYHEM', blurb: 'Tiny games, big rivalries', icon: '🎲', mod: mayhem },
+  { id: 'wheel', title: 'SPIN THE WHEEL', blurb: "Can't decide? Let the wheel choose your day!", icon: '🎡', mod: wheel },
 ];
+
+let opening = false; // stops a double tap from opening a mode twice
 
 function showMenu() {
   const logo = el('div', 'logo');
@@ -24,17 +30,28 @@ function showMenu() {
   MODES.forEach((m) => {
     const tile = el('button', `mode-tile tile-${m.id}`);
     tile.type = 'button';
+    tile.dataset.quiet = ''; // plays its own "open" sound below
     tile.append(
       el('span', 'tile-icon', m.icon),
       el('span', 'tile-title', m.title),
       el('span', 'tile-blurb', m.blurb)
     );
-    tile.addEventListener('click', () => openMode(m));
+    tile.addEventListener('click', () => {
+      if (opening) return;
+      opening = true;
+      sfx('open');
+      const go = () => { opening = false; openMode(m); };
+      if (reducedMotion()) return go();
+      // Quick "pressed" pop on the chosen tile, then open the game.
+      tile.classList.add('picked');
+      grid.classList.add('has-pick');
+      setTimeout(go, 160);
+    });
     grid.append(tile);
   });
 
   const section = el('section', 'screen menu');
-  section.append(logo, grid, el('p', 'footer-note', 'One phone, all friends. Works offline.'));
+  section.append(logo, grid, soundToggle('full'), el('p', 'footer-note', 'One phone, all friends. Works offline.'));
   root.replaceChildren(section);
 }
 
@@ -45,8 +62,13 @@ function openMode(m) {
 
 // When the on-screen keyboard opens, make sure the box being typed in stays visible.
 document.addEventListener('focusin', (e) => {
-  if (e.target instanceof HTMLInputElement) {
-    setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  if (e.target && e.target.tagName === 'INPUT') {
+    const box = e.target;
+    setTimeout(() => {
+      if (box.isConnected && typeof box.scrollIntoView === 'function') {
+        box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }, 300);
   }
 });
 

@@ -5,6 +5,10 @@
 // closed or reloaded, even if you leave Chaos Cards and come back, or change category.
 import { el, button, header, screen, shuffle } from './ui.js';
 import { CARDS, CATEGORIES } from './cards-data.js';
+import { sfx } from './sound.js';
+import { emojiBurst } from './fx.js';
+
+const MILESTONE_EVERY = 5; // every 5th card gets a little party
 
 const FILTERS = ['All', ...CATEGORIES];
 const seen = new Set(); // every card already shown this session (lives outside start())
@@ -39,6 +43,7 @@ export function start(root, goHome) {
   function showEmpty() {
     const total = inFilter().length;
     exhausted = total > 0;
+    sfx(total > 0 ? 'allDone' : 'miss');
     cardBox.replaceChildren(el('div', 'card card-empty',
       total === 0
         ? 'No cards in this category yet.'
@@ -61,17 +66,23 @@ export function start(root, goHome) {
     exhausted = false;
     if (!skipped || shown === 0) shown += 1;
 
-    const view = el('div', `card card-${card.category.toLowerCase()}`);
+    const view = el('div', `card card-${card.category.toLowerCase()}${skipped ? ' card-skipped' : ''}`);
     view.append(
       el('span', 'card-tag', card.category),
       el('p', 'card-text', card.text),
       el('p', 'card-hint', 'Optional. Skip anytime.')
     );
     cardBox.replaceChildren(view);
+    sfx(skipped ? 'skip' : 'card');
 
     if (skipped) {
       notice.textContent = '⏭ Skipped! No pressure, here is a new card.';
       notice.hidden = false;
+    } else if (shown % MILESTONE_EVERY === 0) {
+      notice.textContent = `🎉 ${shown} cards! The chaos is strong with this group!`;
+      notice.hidden = false;
+      sfx('milestone');
+      emojiBurst(['🎉', '🤪', '🔥'], 10);
     } else {
       notice.hidden = true;
     }
@@ -94,6 +105,7 @@ export function start(root, goHome) {
     chipRow.replaceChildren(...FILTERS.map((f) => {
       const b = el('button', `chip${f === filter ? ' chip-on' : ''}`, f);
       b.type = 'button';
+      b.dataset.quiet = ''; // drawing the card makes the sound
       b.addEventListener('click', () => {
         filter = f;
         shown = 0;
@@ -108,6 +120,8 @@ export function start(root, goHome) {
 
   const skipBtn = button('Skip', () => drawCard(true), 'ghost');
   const nextBtn = button('Next card ➜', onNext, 'primary');
+  skipBtn.dataset.quiet = '';
+  nextBtn.dataset.quiet = '';
   const row = el('div', 'row');
   row.append(skipBtn, nextBtn);
 

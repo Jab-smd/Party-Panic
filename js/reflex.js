@@ -1,9 +1,13 @@
 // REFLEX RIVALS: reaction test, fastest finger, and memory sequence.
 import { el, button, header, screen, panel, playerSetup } from './ui.js';
+import { celebrate, reaction as moodReaction } from './fx.js';
+import { sfx } from './sound.js';
 
 // Reaction Test sentinel scores. They rank below any real reaction time.
 const FALSE_START = 9999;
 const TOO_SLOW = 10000;
+// A valid reaction slower than this gets the 💩 + sad horn treatment.
+const SLOW_MS = 300;
 
 const GAMES = {
   reaction: {
@@ -14,6 +18,7 @@ const GAMES = {
     valid: v => v < FALSE_START,
     nobody: 'Nobody set a valid time. Everyone tapped too early or too slowly!',
     format: v => (v === TOO_SLOW ? 'Too slow' : v >= FALSE_START ? 'False start' : `${v} ms`),
+    mood: v => (v >= FALSE_START ? 'oops' : v < 200 ? 'legend' : v < 250 ? 'great' : v <= SLOW_MS ? 'good' : 'meh'),
     run: reaction
   },
   finger: {
@@ -23,6 +28,7 @@ const GAMES = {
     valid: v => v > 0,
     nobody: 'Nobody got a single tap in. Try again!',
     format: v => `${v} tap${v === 1 ? '' : 's'}`,
+    mood: v => (v >= 40 ? 'legend' : v >= 30 ? 'great' : v >= 20 ? 'good' : v >= 10 ? 'meh' : 'oops'),
     run: finger
   },
   memory: {
@@ -32,6 +38,7 @@ const GAMES = {
     valid: v => v > 0,
     nobody: 'Nobody completed a round. Try again!',
     format: v => `${v} round${v === 1 ? '' : 's'}`,
+    mood: v => (v >= 8 ? 'legend' : v >= 5 ? 'great' : v >= 3 ? 'good' : v >= 1 ? 'meh' : 'oops'),
     run: memory
   }
 };
@@ -115,9 +122,13 @@ export function start(root, goHome) {
   function showTurnResult(name, score) {
     const g = GAMES[gameKey];
     const last = turn + 1 >= names.length;
+    const mood = g.mood(score);
+    // A slow Reaction Test tap already played the long sad horn, so stay quiet over it.
+    const quiet = gameKey === 'reaction' && mood === 'meh';
     show(panel(
       el('p', 'round-tag', `${name} scored`),
       el('h3', 'center big-score', g.format(score)),
+      moodReaction(mood, { sound: !quiet }),
       button(last ? 'See results ➜' : 'Next player ➜', () => { turn += 1; nextTurn(); }, 'cyan')
     ));
   }
@@ -125,7 +136,11 @@ export function start(root, goHome) {
   function showResults() {
     const g = GAMES[gameKey];
     const sorted = [...scores].sort((a, b) => (g.better === 'low' ? a.score - b.score : b.score - a.score));
-    const rows = sorted.map((r, i) => el('div', 'score-row', `${i + 1}. ${r.name}: ${g.format(r.score)}`));
+    const rows = sorted.map((r, i) => {
+      const row = el('div', 'score-row', `${i + 1}. ${r.name}: ${g.format(r.score)}`);
+      row.style.animationDelay = `${0.12 + i * 0.07}s`; // rows slide in one after another
+      return row;
+    });
 
     // Only valid scores can win. Equal best scores are a tie, and a solo player has no "winner".
     const valid = sorted.filter(r => g.valid(r.score));
@@ -143,14 +158,21 @@ export function start(root, goHome) {
         ? `🏆 ${winners[0]} wins!`
         : `🤝 It's a tie: ${winners.join(' & ')}`;
     }
+    const win = valid.length > 0 && names.length > 1; // celebrate real wins and ties, not solo runs
+    // Nobody valid: oops. Win: the winner's mood, quietly (the fanfare plays). Solo: their own mood.
+    const rx = valid.length === 0
+      ? moodReaction('oops')
+      : moodReaction(g.mood(valid[0].score), { sound: !win });
     show(panel(
       el('p', 'round-tag', g.title),
-      el('h3', 'center', headline),
+      el('h3', win ? 'center result-title' : 'center', headline),
+      rx,
       ...(sub ? [el('p', 'muted center', sub)] : []),
       ...rows,
       button('Play again ➜', () => { scores = []; turn = 0; nextTurn(); }, 'primary'),
       button('Change game', pickGame, 'ghost')
     ));
+    if (win) celebrate();
   }
 
   pickGame();
@@ -169,6 +191,7 @@ function reaction(stage, finish, { later }) {
     if (locked) return; // a false start already happened, so do not turn green
     goTime = performance.now();
     box.className = 'react-box react-go';
+    sfx('go');
     box.textContent = 'TAP!';
     // Maximum timeout: no tap within 2 seconds of green counts as too slow.
     later(2000, () => {
@@ -176,6 +199,7 @@ function reaction(stage, finish, { later }) {
       locked = true;
       box.className = 'react-box react-fail';
       box.textContent = 'TOO SLOW!';
+      sfx('buzz');
       later(900, () => finish(TOO_SLOW));
     });
   });
@@ -187,12 +211,16 @@ function reaction(stage, finish, { later }) {
     if (!goTime) {
       box.className = 'react-box react-fail';
       box.textContent = 'FALSE START!';
+      sfx('buzz');
       later(900, () => finish(FALSE_START));
       return;
     }
     const ms = Math.round(performance.now() - goTime);
     box.className = 'react-box react-done';
-    box.textContent = `${ms} ms`;
+    // Slower than 300 ms gets a poop emoji and a sad horn; quick taps get a happy ding.
+    const slow = ms > SLOW_MS;
+    box.textContent = slow ? `💩 ${ms} ms` : `${ms} ms`;
+    sfx(slow ? 'sadHorn' : 'ding');
     later(900, () => finish(ms));
   });
 }
@@ -210,9 +238,11 @@ function finger(stage, finish, { later, every }) {
   let active = false;
   let endAt = 0; // the exact moment the 5 seconds are over
 
-  later(1000, () => { label.textContent = '2'; });
-  later(2000, () => { label.textContent = '1'; });
+  sfx('tick');
+  later(1000, () => { label.textContent = '2'; sfx('tick'); });
+  later(2000, () => { label.textContent = '1'; sfx('tick'); });
   later(3000, () => {
+    sfx('go');
     label.textContent = '5.0';
     big.textContent = 'TAP!';
     big.disabled = false;
@@ -226,6 +256,7 @@ function finger(stage, finish, { later, every }) {
         active = false;
         big.disabled = true;
         big.textContent = 'Time!';
+        sfx('whistle');
         // Short pause so fast tapping cannot hit buttons on the result screen by accident.
         later(900, () => finish(taps));
       }
@@ -237,6 +268,7 @@ function finger(stage, finish, { later, every }) {
     // Check the real clock too, so a tap after 5.0 s never counts even if the timer has not ticked yet.
     if (!active || performance.now() >= endAt) return;
     taps += 1;
+    sfx('fingerTap', taps);
     counter.textContent = `Taps: ${taps}`;
   });
 }
@@ -267,6 +299,7 @@ function memory(stage, finish, { later }) {
 
   function flash(i) {
     pads[i].classList.add('lit');
+    sfx('pad', i);
     later(450, () => pads[i].classList.remove('lit'));
   }
 
@@ -287,6 +320,7 @@ function memory(stage, finish, { later }) {
     if (i !== seq[input.length]) {
       phase = 'over';
       status.textContent = 'Wrong!';
+      sfx('buzz');
       later(700, () => finish(successes));
       return;
     }
@@ -295,6 +329,7 @@ function memory(stage, finish, { later }) {
       successes += 1;
       phase = 'show';
       status.textContent = 'Nice! Get ready...';
+      later(250, () => sfx('roundUp')); // after the last pad's note
       seq.push(randomPad());
       later(900, playSeq);
     }

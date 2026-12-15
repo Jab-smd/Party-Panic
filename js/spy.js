@@ -1,5 +1,7 @@
 // WHO'S THE SPY?: secret word, hidden roles, clues, and a secret group vote.
 import { el, button, header, screen, panel, playerSetup, pick, shuffle } from './ui.js';
+import { celebrate, reaction } from './fx.js';
+import { sfx } from './sound.js';
 
 const WORDS = [
   'Pizza', 'Beach', 'Volcano', 'Library', 'Robot', 'Birthday party', 'Circus',
@@ -92,6 +94,7 @@ export function start(root, goHome) {
     const secret = el('div', 'secret', 'Hold the button to see your role');
     const hold = el('button', 'btn btn-primary btn-block', 'Hold to reveal');
     hold.type = 'button';
+    hold.dataset.quiet = ''; // makes its own sound when the role appears
     const isLast = i + 1 >= players.length;
     const doneBtn = button(isLast ? 'Everyone has seen their role ➜' : 'Done, next player ➜',
       () => (isLast ? showDiscuss() : showPass(i + 1)), 'cyan');
@@ -103,6 +106,7 @@ export function start(root, goHome) {
         ? '🕵️ YOU ARE THE SPY!\nBluff your way through.'
         : `Secret word:\n${word}`;
       secret.classList.add('shown');
+      sfx('reveal');
       doneBtn.disabled = false;
     };
     const off = () => {
@@ -164,12 +168,15 @@ export function start(root, goHome) {
       const list = el('div', 'vote-list');
       let voted = false; // ignores repeated taps so one ballot counts once
       candidates.filter(c => c !== voter).forEach((c) => {
-        list.append(button(c.name, () => {
+        const b = button(c.name, () => {
           if (voted) return;
           voted = true;
+          sfx('vote');
           votes.set(c, (votes.get(c) || 0) + 1);
           askVoter(i + 1);
-        }, 'purple'));
+        }, 'purple');
+        b.dataset.quiet = '';
+        list.append(b);
       });
       show(panel(
         el('h3', 'center', `${voter.name}, who should leave?`),
@@ -186,6 +193,7 @@ export function start(root, goHome) {
       if (top.length === 1) return eliminate(top[0], summary);
 
       const tiedNames = top.map(p => p.name).join(' & ');
+      sfx('tie');
       if (!isRevote) {
         show(panel(
           el('h3', 'center', "It's a tie! 🤝"),
@@ -215,8 +223,12 @@ export function start(root, goHome) {
     if (spiesLeft >= crewLeft) return showResult('spies', p, summary);
 
     round += 1;
+    sfx(p.role === 'spy' ? 'caught' : 'sad');
     show(panel(
       el('h3', 'center', p.role === 'spy' ? `${p.name} was a SPY! 🕵️` : `${p.name} was innocent 😬`),
+      p.role === 'spy'
+        ? reaction('great', { emoji: '🔍', line: 'Gotcha, sneaky spy!', sound: false })
+        : reaction('oops', { emoji: '😬', line: 'Oh no, wrong person!', sound: false }),
       el('p', 'muted center', `Votes: ${summary}`),
       el('p', 'muted center', `${spiesLeft} ${spyWord(spiesLeft)} still hiding among ${crewLeft} crew.`),
       button('Next round ➜', showDiscuss, 'cyan')
@@ -226,7 +238,10 @@ export function start(root, goHome) {
   function showResult(winner, last, summary) {
     const spies = players.filter(p => p.role === 'spy').map(p => p.name).join(', ');
     show(panel(
-      el('h3', 'center', winner === 'crew' ? '🎉 The crew wins!' : '🕵️ The spies win!'),
+      el('h3', 'center result-title', winner === 'crew' ? '🎉 The crew wins!' : '🕵️ The spies win!'),
+      winner === 'crew'
+        ? reaction('legend', { emoji: '🕵️', line: 'Case closed, detectives!', sound: false })
+        : reaction('great', { emoji: '😈', line: 'Sneaky sneaky! Nobody saw it coming.', sound: false }),
       el('p', 'center', `Last one out: ${last.name} (${last.role === 'spy' ? 'spy' : 'crew'})`),
       el('p', 'muted center', `Votes: ${summary}`),
       el('p', 'center', `The ${spyCount > 1 ? 'spies were' : 'spy was'}: ${spies}`),
@@ -234,6 +249,7 @@ export function start(root, goHome) {
       button('Play again ➜', newGame, 'primary'),
       button('Change players', setup, 'ghost')
     ));
+    celebrate(26, winner === 'crew' ? 'win' : 'spiesWin');
   }
 
   setup();
