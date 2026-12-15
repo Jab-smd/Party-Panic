@@ -30,3 +30,11 @@ Phase 3, part 2 (phone polish):
 - Screen stays awake while the app is open (FLAG_KEEP_SCREEN_ON in MainActivity.java).
 - Spin the Wheel: grab and flick the wheel; a harder flick spins longer, in the flick's direction. The winner is still chosen fairly first.
 - Building from the terminal needs JDK 21 (Android Studio's own Java 25 is too new for Gradle 8.14): JAVA_HOME = %USERPROFILE%\.jdks\jbr-21.0.11.
+
+Phase 4 (visual polish):
+- Locked buttons are grey with a dashed outline and say what is missing ("Add 2 more players", "Hold the button above first", "Spinning...").
+- Game screens are vertically centered; Spin the Wheel keeps the wheel up top and its buttons at the bottom.
+- Wheel labels shrink or wrap onto two lines before being cut short; the wheel is drawn at 340px.
+- Each mode has its own accent colors (body[data-mode] in style.css, set by setTheme() in main.js): title, header line, tags and background glow.
+- Font: Fredoka (SIL Open Font License, fonts/OFL-LICENSE.txt), bundled in /fonts so it works offline. Used for titles, buttons and big numbers.
+- Faint emojis drift behind each screen, a different set per mode. Turned off by "reduce motion".

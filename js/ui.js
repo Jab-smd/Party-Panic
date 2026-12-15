@@ -170,6 +170,9 @@ export function playerSetup({ min = 2, max = 8, title, onStart }) {
       info.textContent = `${names.length} player${names.length > 1 ? 's' : ''} ready. Tap a name to remove it.`;
     }
     startBtn.disabled = names.length < min;
+    // A locked button says what is missing, so nobody thinks the game is frozen.
+    const missing = min - names.length;
+    startBtn.textContent = missing > 0 ? `Add ${missing} more player${missing === 1 ? '' : 's'}` : 'Start game ➜';
     clearBtn.hidden = names.length === 0;
   }
 

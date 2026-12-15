@@ -121,6 +121,8 @@ export function start(root, goHome) {
         ? `Add at least ${MIN_OPTIONS} options (${items.length}/${MAX_OPTIONS})`
         : `${items.length}/${MAX_OPTIONS} options. Tap one to remove it.`;
       saveBtn.disabled = items.length < MIN_OPTIONS;
+      const missing = MIN_OPTIONS - items.length;
+      saveBtn.textContent = missing > 0 ? `Add ${missing} more option${missing === 1 ? '' : 's'}` : 'Save & spin ➜';
     }
 
     function add() {
@@ -158,7 +160,7 @@ export function start(root, goHome) {
     let spinning = false;
     let lastPick = '';
 
-    const size = 300;
+    const size = 340; // drawing size; matches the largest the wheel is shown, so it stays sharp
     const canvas = el('canvas', 'wheel-canvas');
     canvas.setAttribute('role', 'img');
     const wrap = el('div', 'wheel-wrap');
@@ -217,15 +219,34 @@ export function start(root, goHome) {
         c.translate(r, r);
         c.rotate(start + seg / 2);
         c.fillStyle = DARK_TEXT.has(color) ? '#1b0b2e' : '#ffffff';
-        const fontSize = options.length > 8 ? 12 : options.length > 5 ? 14 : 16;
-        c.font = `800 ${fontSize}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+        // Fit the label: shrink it, then try two lines, and only cut it short as a last resort.
+        const maxWidth = r - 52;
+        const base = options.length > 8 ? 13 : options.length > 5 ? 15 : 17;
+        const setFont = (px) => { c.font = `700 ${px}px Fredoka, "Trebuchet MS", system-ui, sans-serif`; };
+        const fits = (lines, px) => { setFont(px); return lines.every(l => c.measureText(l).width <= maxWidth); };
+        let lines = [text];
+        let px = base;
+        while (px > 12 && !fits(lines, px)) px -= 1;
+        if (!fits(lines, px) && text.includes(' ')) {
+          // Split at the space closest to the middle.
+          const spaces = [...text].map((ch, k) => (ch === ' ' ? k : -1)).filter(k => k > 0);
+          const cut = spaces.reduce((best, k) => (Math.abs(k - text.length / 2) < Math.abs(best - text.length / 2) ? k : best), spaces[0]);
+          lines = [text.slice(0, cut), text.slice(cut + 1)];
+          px = base;
+          while (px > 10 && !fits(lines, px)) px -= 1;
+        }
+        setFont(px);
+        lines = lines.map((line) => {
+          if (c.measureText(line).width <= maxWidth) return line;
+          let cutLine = line;
+          while (cutLine.length > 2 && c.measureText(`${cutLine}…`).width > maxWidth) cutLine = cutLine.slice(0, -1);
+          return `${cutLine}…`;
+        });
+        c.fillStyle = DARK_TEXT.has(color) ? '#1b0b2e' : '#ffffff';
         c.textAlign = 'right';
         c.textBaseline = 'middle';
-        let label = text;
-        const maxWidth = r - 52;
-        while (label.length > 3 && c.measureText(label).width > maxWidth) label = label.slice(0, -1);
-        if (label !== text) label = `${label.slice(0, -1)}…`;
-        c.fillText(label, r - 16, 0);
+        const lineGap = px * 1.05;
+        lines.forEach((line, k) => c.fillText(line, r - 16, (k - (lines.length - 1) / 2) * lineGap));
         c.restore();
       });
       // Pegs around the edge, like a real prize wheel.
@@ -254,6 +275,7 @@ export function start(root, goHome) {
       spinning = true;
       const token = spinToken;
       spinBtn.disabled = true;
+      spinBtn.textContent = '🎡 Spinning...';
       removeBtn.hidden = true;
       editBtn.disabled = true;
       result.replaceChildren(el('p', 'wheel-waiting', 'Spinning...'));
@@ -280,6 +302,7 @@ export function start(root, goHome) {
         canvas.style.transform = `rotate(${rotation}deg)`;
         spinning = false;
         spinBtn.disabled = false;
+        spinBtn.textContent = '🎡 SPIN AGAIN!';
         editBtn.disabled = false;
         announce(options[pick]);
       };
@@ -389,14 +412,16 @@ export function start(root, goHome) {
     result.replaceChildren(el('p', 'muted center', wheel.people
       ? 'Spin to pick someone. Tap “Remove it” to pick an order!'
       : 'Tap SPIN or flick the wheel, and let fate decide!'));
+    const actions = el('div', 'wheel-actions');
+    actions.append(spinBtn, removeBtn, tools);
     show(
-      el('p', 'round-tag', `${wheel.icon} ${wheel.title}`),
+      el('p', 'round-tag wheel-tag', `${wheel.icon} ${wheel.title}`),
       wrap,
       result,
-      spinBtn,
-      removeBtn,
-      tools
+      actions
     );
+    // Draw again once the party font has loaded, so the labels use it.
+    if (document.fonts && document.fonts.load) document.fonts.load('700 16px Fredoka').then(() => { if (canvas.isConnected) draw(); }, () => {});
   }
 
   pickWheel();

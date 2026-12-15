@@ -19,7 +19,39 @@ const MODES = [
 
 let opening = false; // stops a double tap from opening a mode twice
 
+// ----- Background: each mode gets its own colors and slowly drifting emojis -----
+const BG_EMOJIS = {
+  menu: ['🎉', '🎈', '⭐', '🃏', '🎲', '🎡', '⚡', '🕵️'],
+  chaos: ['🃏', '🤪', '🎭', '💥', '🙃', '🎉'],
+  spy: ['🕵️', '🔍', '❓', '🤫', '👀', '🗝️'],
+  reflex: ['⚡', '⏱️', '👆', '🧠', '💨', '🎯'],
+  mayhem: ['🎲', '✊', '✋', '✌️', '🍕', '🎈'],
+  wheel: ['🎡', '🍀', '🔮', '⭐', '🍔', '🎯'],
+};
+const bgLayer = el('div', 'bg-layer');
+bgLayer.setAttribute('aria-hidden', 'true');
+document.body.prepend(bgLayer);
+
+function setTheme(id) {
+  document.body.dataset.mode = id;
+  const set = BG_EMOJIS[id] || BG_EMOJIS.menu;
+  const pieces = [];
+  for (let i = 0; i < 10; i++) {
+    const s = el('span', 'bg-emoji', set[i % set.length]);
+    const dur = 18 + Math.random() * 16;
+    s.style.left = `${Math.round(i * 10 + Math.random() * 8)}%`;
+    s.style.setProperty('--s', `${(1.8 + Math.random() * 1.8).toFixed(2)}rem`);
+    s.style.setProperty('--d', `${dur.toFixed(1)}s`);
+    s.style.setProperty('--delay', `${(-Math.random() * dur).toFixed(1)}s`); // already spread out on screen
+    s.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 120)}px`);
+    s.style.setProperty('--r', `${Math.round((Math.random() - 0.5) * 360)}deg`);
+    pieces.push(s);
+  }
+  bgLayer.replaceChildren(...pieces);
+}
+
 function showMenu() {
+  setTheme('menu');
   const logo = el('div', 'logo');
   logo.append(
     el('h1', 'logo-main', 'PARTY PANIC!'),
@@ -59,6 +91,7 @@ function showMenu() {
 }
 
 function openMode(m) {
+  setTheme(m.id);
   root.replaceChildren();
   m.mod.start(root, showMenu);
 }

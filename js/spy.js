@@ -103,6 +103,8 @@ export function start(root, goHome) {
     const doneBtn = button(isLast ? 'Everyone has seen their role ➜' : 'Done, next player ➜',
       () => (isLast ? showDiscuss() : showPass(i + 1)), 'cyan');
     doneBtn.disabled = true; // unlocked after the role has been viewed once
+    const doneLabel = doneBtn.textContent;
+    doneBtn.textContent = '👆 Hold the button above first';
 
     const on = () => {
       if (document.hidden) return;
@@ -112,6 +114,7 @@ export function start(root, goHome) {
       secret.classList.add('shown');
       sfx('reveal');
       doneBtn.disabled = false;
+      doneBtn.textContent = doneLabel;
     };
     const off = () => {
       secret.textContent = 'Hold the button to see your role';

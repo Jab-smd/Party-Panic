@@ -4,7 +4,7 @@ import { cpSync, rmSync, mkdirSync, existsSync } from 'node:fs';
 
 const OUT = 'www';
 const FILES = ['index.html', 'style.css', 'main.js'];
-const FOLDERS = ['js'];
+const FOLDERS = ['js', 'fonts'];
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });

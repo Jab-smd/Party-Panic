@@ -616,7 +616,7 @@ h2, h3, p, .chip, .btn, .tile-title, .tile-blurb, .score-row, .log-row, .card-te
 
 .wheel-wrap {
   position: relative;
-  width: min(300px, 78vw, 46dvh);
+  width: min(340px, 86vw, 50dvh);
   aspect-ratio: 1;
   margin: 8px auto 0;
   flex: none;
@@ -766,3 +766,95 @@ h2, h3, p, .chip, .btn, .tile-title, .tile-blurb, .score-row, .log-row, .card-te
 /* The wheel can be grabbed and flicked; stop the page from scrolling while dragging it. */
 .wheel-wrap { touch-action: none; cursor: grab; }
 .wheel-wrap:active { cursor: grabbing; }
+
+/* ======================================================================
+   Visual polish (Phase 4)
+   ====================================================================== */
+
+/* ----- Party font: Fredoka (SIL Open Font License, bundled in /fonts so it works offline) ----- */
+@font-face {
+  font-family: 'Fredoka';
+  src: url('fonts/fredoka-latin.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fredoka';
+  src: url('fonts/fredoka-latin-ext.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+:root { --font-fun: 'Fredoka', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; }
+/* Titles, buttons and big numbers get the fun font; longer text stays in the phone's font. */
+.logo-main, .mode-title, h3, .tile-title, .btn, .chip, .big-score, .big-timer, .round-tag,
+.reaction-line, .wheel-choice, .wheel-says, .card-text, .card-tag, .sound-toggle, .wheel-hub,
+.react-box, .finger-btn, .move-btn, .notice, .score-row {
+  font-family: var(--font-fun);
+}
+.logo-main { font-weight: 700; letter-spacing: 0.01em; }
+.mode-title, .tile-title { font-weight: 700; }
+
+/* ----- Each mode has its own colors (set by main.js on <body data-mode="...">) ----- */
+body { --accent: #ff8a1f; --accent2: #ff4fa3; --glow: rgba(255, 138, 31, 0.22); }
+body[data-mode="chaos"] { --accent: #ff8a1f; --accent2: #ff4fa3; --glow: rgba(255, 79, 163, 0.26); }
+body[data-mode="spy"] { --accent: #22d3ee; --accent2: #60a5fa; --glow: rgba(34, 211, 238, 0.24); }
+body[data-mode="reflex"] { --accent: #d8b4fe; --accent2: #a855f7; --glow: rgba(168, 85, 247, 0.32); }
+body[data-mode="mayhem"] { --accent: #facc15; --accent2: #fb923c; --glow: rgba(250, 204, 21, 0.2); }
+body[data-mode="wheel"] { --accent: #4ade80; --accent2: #2dd4bf; --glow: rgba(45, 212, 191, 0.24); }
+
+html, body { background: radial-gradient(circle at 50% -10%, var(--glow, rgba(255, 138, 31, 0.2)) 0%, transparent 55%), radial-gradient(circle at top, #3d1c70 0%, var(--bg) 65%); background-color: var(--bg); }
+
+.mode-title {
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35));
+  min-width: 0;
+}
+.mode-header {
+  padding-bottom: 10px;
+  border-bottom: 3px solid transparent;
+  border-image: linear-gradient(90deg, var(--accent), var(--accent2), transparent) 1;
+}
+.round-tag { color: var(--accent); }
+.panel { box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3), inset 0 3px 0 var(--glow); }
+.text-input:focus { border-color: var(--accent); }
+
+/* ----- Locked (disabled) buttons look clearly locked, not muddy ----- */
+.btn:disabled {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  box-shadow: none;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  transform: none;
+}
+
+/* ----- Fill the screen: game content sits in the middle, not bunched at the top ----- */
+.screen > .mode-header + * { margin-top: auto; }
+.screen > :last-child { margin-bottom: auto; }
+
+/* Spin the Wheel: wheel near the top, buttons at the bottom where thumbs are. */
+.screen > .mode-header + .wheel-tag { margin-top: 4px; }
+.wheel-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.screen > .wheel-actions:last-child { margin-bottom: 0; }
+
+/* ----- Drifting background emojis (one set per mode, made by main.js) ----- */
+#game-root { position: relative; z-index: 1; }
+.bg-layer { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.bg-emoji {
+  position: absolute;
+  bottom: -80px;
+  font-size: var(--s, 2.5rem);
+  opacity: 0.11;
+  will-change: transform;
+  animation: bgDrift var(--d, 24s) linear var(--delay, 0s) infinite;
+}
+@keyframes bgDrift {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(var(--dx, 0px), -125vh, 0) rotate(var(--r, 180deg)); }
+}
