@@ -735,3 +735,34 @@ h2, h3, p, .chip, .btn, .tile-title, .tile-blurb, .score-row, .log-row, .card-te
   .wheel-wrap { width: min(220px, 70vw, 40dvh); }
   .reaction-emoji { font-size: 2.6rem; }
 }
+
+/* ---------- Settings row, pop-up dialog (Phase 3, part 2) ---------- */
+.settings-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 4, 20, 0.7);
+  animation: screenIn 0.15s ease-out;
+}
+.dialog {
+  width: 100%;
+  max-width: 340px;
+  background: var(--panel);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.35);
+  animation: panelIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+/* The wheel can be grabbed and flicked; stop the page from scrolling while dragging it. */
+.wheel-wrap { touch-action: none; cursor: grab; }
+.wheel-wrap:active { cursor: grabbing; }

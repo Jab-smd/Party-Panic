@@ -66,9 +66,11 @@ export function start(root, goHome) {
     pending = [];
   };
   const home = () => { stopTimers(); goHome(); };
+  // The phone's back button asks "leave this game?" during a game, but not on the game list.
+  let onList = false;
 
   const show = (...nodes) => {
-    root.replaceChildren(screen(header('REFLEX RIVALS', home), ...nodes));
+    root.replaceChildren(screen(header('REFLEX RIVALS', home, { confirmLeave: !onList }), ...nodes));
   };
 
   function pickGame() {
@@ -81,7 +83,9 @@ export function start(root, goHome) {
       b.addEventListener('click', () => { gameKey = key; setupPlayers(); });
       list.append(b);
     });
+    onList = true;
     show(list);
+    onList = false;
   }
 
   function setupPlayers() {

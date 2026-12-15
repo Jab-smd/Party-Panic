@@ -22,3 +22,11 @@ Phase 3 (fun and feedback):
 - Result reactions (reaction() in js/fx.js): a big emoji, a fun line, a mood sound and floating emojis. Five moods: legend, great, good, meh, oops. Used for Reflex turns and results, RPS rounds, Memory Match (combos and solo rating), Number Guess (hot/cold hints, winner always positive), Spy eliminations and endings, and Chaos Cards every 5th card.
 - Reaction Test: slower than 300 ms shows 💩 and plays a sad horn (SLOW_MS in js/reflex.js).
 - New mode SPIN THE WHEEL (js/wheel.js): ready-made wheels (food, what to do today, silly dares, ask the wheel), "Who's the lucky one?" from typed names, and "My wheel" with your own 2-12 options saved on the phone. Any wheel can be edited; "Remove it & spin again" takes the winner off for picking an order. The winner is chosen fairly first, then the wheel animates to it.
+
+Phase 3, part 2 (phone polish):
+- Android back button (@capacitor/app): goes back to the menu; in Spy, Reflex and Mayhem it first asks "Leave this game?" (not on their game list or name-entry screens). Back closes that pop-up; back on the main menu closes the app. Logic: handleBack() in js/ui.js.
+- Players are remembered (localStorage "pp-players"): every name screen starts with the last group, so "Start" is one tap. "Clear all names" empties it.
+- Vibration (@capacitor/haptics): every sound has a matching buzz (BUZZ_FOR in js/sound.js), with its own ON/OFF switch on the menu. Works with sound off.
+- Screen stays awake while the app is open (FLAG_KEEP_SCREEN_ON in MainActivity.java).
+- Spin the Wheel: grab and flick the wheel; a harder flick spins longer, in the flick's direction. The winner is still chosen fairly first.
+- Building from the terminal needs JDK 21 (Android Studio's own Java 25 is too new for Gradle 8.14): JAVA_HOME = %USERPROFILE%\.jdks\jbr-21.0.11.

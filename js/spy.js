@@ -30,19 +30,23 @@ export function start(root, goHome) {
     cleanups = [];
   };
   const home = () => { clearListeners(); goHome(); };
+  // The phone's back button asks "leave this game?" once roles are dealt, not while typing names.
+  let onSetup = false;
 
   const show = (...nodes) => {
     clearListeners();
-    root.replaceChildren(screen(header("WHO'S THE SPY?", home), ...nodes));
+    root.replaceChildren(screen(header("WHO'S THE SPY?", home, { confirmLeave: !onSetup }), ...nodes));
   };
 
   function setup() {
+    onSetup = true;
     show(playerSetup({
       min: 3,
       max: 10,
       title: 'Who is playing?',
       onStart: (names) => {
         players = names.map(name => ({ name, role: 'crew', alive: true }));
+        onSetup = false;
         chooseSpies();
       }
     }));

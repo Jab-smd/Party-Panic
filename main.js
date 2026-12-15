@@ -1,6 +1,6 @@
-import { el } from './js/ui.js';
+import { el, clearBack, handleBack } from './js/ui.js';
 import { reducedMotion } from './js/fx.js';
-import { sfx, soundToggle } from './js/sound.js';
+import { sfx, soundToggle, vibrateToggle } from './js/sound.js';
 import * as chaos from './js/chaos.js';
 import * as spy from './js/spy.js';
 import * as reflex from './js/reflex.js';
@@ -50,8 +50,11 @@ function showMenu() {
     grid.append(tile);
   });
 
+  clearBack(); // on the menu, the phone's back button closes the app
   const section = el('section', 'screen menu');
-  section.append(logo, grid, soundToggle('full'), el('p', 'footer-note', 'One phone, all friends. Works offline.'));
+  const settings = el('div', 'settings-row');
+  settings.append(soundToggle('full'), vibrateToggle());
+  section.append(logo, grid, settings, el('p', 'footer-note', 'One phone, all friends. Works offline.'));
   root.replaceChildren(section);
 }
 
@@ -71,5 +74,14 @@ document.addEventListener('focusin', (e) => {
     }, 300);
   }
 });
+
+// Phone back button (Android): go back inside the game; on the main menu, close the app.
+// window.Capacitor.Plugins only exists inside the Android app, not in a normal browser.
+const App = globalThis.Capacitor?.Plugins?.App;
+if (App && typeof App.addListener === 'function') {
+  App.addListener('backButton', () => {
+    if (!handleBack()) App.exitApp();
+  });
+}
 
 showMenu();

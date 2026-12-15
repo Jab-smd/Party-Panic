@@ -22,7 +22,9 @@ export function start(root, goHome) {
   };
   const home = () => { stopTimers(); goHome(); };
 
-  const show = (...nodes) => root.replaceChildren(screen(header('MINI MAYHEM', home), ...nodes));
+  // The phone's back button asks "leave this game?" during a game, but not on the game list.
+  let onList = false;
+  const show = (...nodes) => root.replaceChildren(screen(header('MINI MAYHEM', home, { confirmLeave: !onList }), ...nodes));
 
   const GAMES = [
     { title: 'Rock Paper Scissors', blurb: 'Secret picks, pass the phone. First to 3 round wins takes the match.', run: runRps },
@@ -40,7 +42,9 @@ export function start(root, goHome) {
       b.addEventListener('click', () => g.run(ctx));
       list.append(b);
     });
+    onList = true;
     show(list);
+    onList = false;
   }
 
   const ctx = { show, menu, later, stopTimers };

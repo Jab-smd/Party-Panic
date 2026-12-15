@@ -10,7 +10,10 @@ const STORE_KEY = 'pp-my-wheel';
 const MIN_OPTIONS = 2;
 const MAX_OPTIONS = 12;
 const MAX_LABEL = 22;
-const SPIN_MS = 4200;
+const BUTTON_SPEED = 2.1;   // degrees per millisecond at the start of a button spin
+const MIN_FLICK = 0.35;     // slower than this when you let go = just turning the wheel, no spin
+const MAX_FLICK = 6;        // the hardest flick counts as this fast
+const mod360 = (deg) => ((deg % 360) + 360) % 360;
 
 const COLORS = ['#ff8a1f', '#22d3ee', '#a855f7', '#ff4fa3', '#facc15', '#22c55e', '#3b82f6', '#f97316'];
 const DARK_TEXT = new Set(['#22d3ee', '#facc15', '#ff8a1f', '#22c55e', '#f97316']); // light colors get dark text
@@ -171,7 +174,7 @@ export function start(root, goHome) {
     const spinBtn = button('🎡 SPIN!', spin, 'primary');
     spinBtn.dataset.quiet = ''; // the spin has its own whoosh
     hub.dataset.quiet = '';
-    hub.addEventListener('click', spin);
+    hub.addEventListener('click', () => spin());
     const removeBtn = button('Remove it & spin again', () => {
       options = options.filter(o => o !== lastPick);
       draw();
@@ -243,8 +246,11 @@ export function start(root, goHome) {
       return Math.floor(a / segDeg) % options.length;
     };
 
-    function spin() {
+    // speed: degrees per millisecond at the start (minus = anti-clockwise). A flick passes how
+    // fast the finger was moving; the SPIN button uses a normal speed with a little randomness.
+    function spin(speed) {
       if (spinning || options.length < MIN_OPTIONS) return;
+      if (typeof speed !== 'number' || !Number.isFinite(speed)) speed = BUTTON_SPEED * (0.85 + Math.random() * 0.3);
       spinning = true;
       const token = spinToken;
       spinBtn.disabled = true;
@@ -257,13 +263,20 @@ export function start(root, goHome) {
       const pick = randomInt(options.length);
       const segDeg = 360 / options.length;
       const inSlice = (0.15 + Math.random() * 0.7) * segDeg; // stop somewhere inside the slice, not on an edge
-      const targetMod = (360 - (pick * segDeg + inSlice)) % 360;
-      const turns = 5 + randomInt(3);
+      const targetMod = mod360(360 - (pick * segDeg + inSlice));
+
+      // A harder flick spins longer and further. With the slow-down curve used below, the
+      // starting speed is 4 x distance / duration, so the distance follows from speed and time.
+      const dir = speed < 0 ? -1 : 1;
+      const power = Math.min(Math.abs(speed), MAX_FLICK);
+      const duration = Math.max(3000, Math.min(6500, 2600 + power * 900));
+      const turns = Math.max(2, Math.floor((power * duration / 4) / 360));
       const from = rotation;
-      const to = from + turns * 360 + ((targetMod - (from % 360)) + 360) % 360;
+      const extra = dir > 0 ? mod360(targetMod - mod360(from)) : mod360(mod360(from) - targetMod);
+      const to = from + dir * (turns * 360 + extra);
 
       const done = () => {
-        rotation = to % 360;
+        rotation = mod360(to);
         canvas.style.transform = `rotate(${rotation}deg)`;
         spinning = false;
         spinBtn.disabled = false;
@@ -281,7 +294,7 @@ export function start(root, goHome) {
       let lastTickAt = 0;
       const frame = (now) => {
         if (token !== spinToken || !canvas.isConnected) return; // left the screen: stop quietly
-        const p = Math.min(1, (now - t0) / SPIN_MS);
+        const p = Math.min(1, (now - t0) / duration);
         const eased = 1 - Math.pow(1 - p, 4); // fast start, long slow finish
         rotation = from + (to - from) * eased;
         canvas.style.transform = `rotate(${rotation}deg)`;
@@ -290,11 +303,8 @@ export function start(root, goHome) {
           lastIndex = idx;
           // A click per peg, but never more than ~25 per second so it stays pleasant.
           if (now - lastTickAt > 40) {
-            sfx('wheelTick', 1 - eased);
+            tick(1 - eased);
             lastTickAt = now;
-            pointer.classList.remove('flick');
-            void pointer.offsetWidth; // restart the little pointer flick animation
-            pointer.classList.add('flick');
           }
         }
         if (p < 1) requestAnimationFrame(frame);
@@ -302,6 +312,65 @@ export function start(root, goHome) {
       };
       requestAnimationFrame(frame);
     }
+
+    function tick(speed) {
+      sfx('wheelTick', speed);
+      pointer.classList.remove('flick');
+      void pointer.offsetWidth; // restart the little pointer flick animation
+      pointer.classList.add('flick');
+    }
+
+    // ----- Grab and flick the wheel with a finger -----
+    // The whole square around the wheel listens, so a flick that starts just off the edge still counts.
+    let drag = null; // { pointerId, angle, samples: [{ t, rot }], lastIndex, lastTickAt, moved }
+    const fingerAngle = (e) => {
+      const box = canvas.getBoundingClientRect();
+      return Math.atan2(e.clientY - (box.top + box.height / 2), e.clientX - (box.left + box.width / 2)) * 180 / Math.PI;
+    };
+
+    wrap.addEventListener('pointerdown', (e) => {
+      // Taps on the round SPIN button in the middle stay normal button taps.
+      if (spinning || options.length < MIN_OPTIONS || e.target === hub) return;
+      e.preventDefault();
+      try { wrap.setPointerCapture(e.pointerId); } catch { /* older WebViews: fine without */ }
+      const now = performance.now();
+      drag = { pointerId: e.pointerId, angle: fingerAngle(e), samples: [{ t: now, rot: rotation }], lastIndex: indexAt(rotation), lastTickAt: 0, moved: 0 };
+    });
+
+    wrap.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      const a = fingerAngle(e);
+      let d = a - drag.angle;
+      if (d > 180) d -= 360;   // take the short way round when the angle wraps
+      if (d < -180) d += 360;
+      drag.angle = a;
+      drag.moved += Math.abs(d);
+      rotation += d;
+      canvas.style.transform = `rotate(${rotation}deg)`;
+      const now = performance.now();
+      drag.samples.push({ t: now, rot: rotation });
+      while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift(); // keep the last 0.1 s
+      const idx = indexAt(rotation);
+      if (idx !== drag.lastIndex) {
+        drag.lastIndex = idx;
+        if (now - drag.lastTickAt > 40) { tick(0.3); drag.lastTickAt = now; }
+      }
+    });
+
+    const release = (e) => {
+      if (!drag || e.pointerId !== drag.pointerId) return;
+      const { samples, moved } = drag;
+      drag = null;
+      const now = performance.now();
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      // A finger that stopped before letting go is not a flick.
+      const speed = now - last.t > 80 || last.t === first.t ? 0 : (last.rot - first.rot) / (last.t - first.t);
+      if (Math.abs(speed) >= MIN_FLICK) spin(speed);
+      else if (moved > 20) result.replaceChildren(el('p', 'muted center', 'Flick it faster to make it spin! 💨'));
+    };
+    wrap.addEventListener('pointerup', release);
+    wrap.addEventListener('pointercancel', release);
 
     function announce(choice) {
       lastPick = choice;
@@ -319,7 +388,7 @@ export function start(root, goHome) {
     draw();
     result.replaceChildren(el('p', 'muted center', wheel.people
       ? 'Spin to pick someone. Tap “Remove it” to pick an order!'
-      : 'Tap SPIN and let fate decide!'));
+      : 'Tap SPIN or flick the wheel, and let fate decide!'));
     show(
       el('p', 'round-tag', `${wheel.icon} ${wheel.title}`),
       wrap,

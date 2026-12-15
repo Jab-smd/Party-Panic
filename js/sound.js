@@ -1,4 +1,4 @@
-// Sound effects for every game. All sounds are made on the fly with the Web Audio API,
+// Sound effects (and matching vibrations) for every game. All sounds are made on the fly with the Web Audio API,
 // so there are no audio files to load, nothing to download, and it works offline.
 //
 //   sfx('tap')            play a named sound (does nothing when sound is OFF)
@@ -307,12 +307,68 @@ const SOUNDS = {
   },
 };
 
-// Play a sound by name. Extra values (like a pad number) are passed to the sound.
+// ----- Vibration (haptics) -----
+// Every sound has a matching buzz, so the phone "feels" the game too. Inside the Android app it
+// uses Capacitor's Haptics plugin; in a browser it falls back to navigator.vibrate where supported.
+// Vibration has its own ON/OFF switch, so it also works with the sound turned off.
+const VIBRATE_KEY = 'pp-vibrate';
+let vibrateEnabled = (() => { try { return localStorage.getItem(VIBRATE_KEY) !== 'off'; } catch { return true; } })();
+let lastBuzzAt = 0;
+
+// Kinds of buzz: light/medium/heavy taps, success/error patterns, and long rumbles.
+const BUZZ_FOR = {
+  tap: 'light', tapGo: 'light', tapNext: 'light', tapPick: 'light', tapBack: 'light', tapChip: 'light', tapOption: 'light',
+  flip: 'light', card: 'light', skip: 'light', tick: 'light', lock: 'medium', vote: 'medium', pad: 'light',
+  fingerTap: 'light', wheelTick: 'tick', higher: 'light', lower: 'light', reveal: 'medium', open: 'medium',
+  go: 'heavy', clash: 'heavy', match: 'medium', milestone: 'medium', rxGood: 'medium', tie: 'medium', toggleOn: 'medium',
+  miss: 'warning', error: 'warning', rxMeh: 'warning',
+  buzz: 'error', rxOops: 'error',
+  ding: 'success', roundUp: 'success', allDone: 'success', caught: 'success', rxGreat: 'success', wheelStop: 'success',
+  win: 'party', winBrass: 'party', winXylo: 'party', winParty: 'party', rxLegend: 'party',
+  sadHorn: 'rumble', sad: 'rumble', spiesWin: 'rumble',
+};
+// Browser fallback patterns (milliseconds of vibrate / pause / vibrate ...).
+const WEB_PATTERN = {
+  tick: 6, light: 10, medium: 22, heavy: 45, warning: [25, 40, 25], error: [60, 40, 60],
+  success: [20, 50, 35], party: [30, 50, 30, 50, 80], rumble: [300, 120, 500],
+};
+
+function buzz(kind) {
+  if (!vibrateEnabled || !kind) return;
+  const now = performance.now();
+  // Light buzzes are skipped when they come too close together (wheel clicks, fast tapping).
+  if ((kind === 'tick' || kind === 'light') && now - lastBuzzAt < 45) return;
+  lastBuzzAt = now;
+  try {
+    const H = globalThis.Capacitor?.Plugins?.Haptics;
+    if (H) {
+      const done = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+      if (kind === 'tick') return done(H.selectionChanged());
+      if (kind === 'light') return done(H.impact({ style: 'LIGHT' }));
+      if (kind === 'medium') return done(H.impact({ style: 'MEDIUM' }));
+      if (kind === 'heavy') return done(H.impact({ style: 'HEAVY' }));
+      if (kind === 'warning') return done(H.notification({ type: 'WARNING' }));
+      if (kind === 'error') return done(H.notification({ type: 'ERROR' }));
+      if (kind === 'success') return done(H.notification({ type: 'SUCCESS' }));
+      if (kind === 'party') {
+        done(H.notification({ type: 'SUCCESS' }));
+        setTimeout(() => done(H.impact({ style: 'HEAVY' })), 260);
+        return;
+      }
+      if (kind === 'rumble') return done(H.vibrate({ duration: 700 }));
+      return;
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(WEB_PATTERN[kind] || 10);
+  } catch { /* vibration is a bonus: never let it break the game */ }
+}
+
+// Play a sound by name (and its matching vibration). Extra values (like a pad number) go to the sound.
 // Sounds that get a slightly different pitch every time (not musical ones like the pads).
 const VARY = new Set(['tap', 'tapGo', 'tapNext', 'tapPick', 'tapBack', 'tapChip', 'tapOption', 'flip',
   'card', 'skip', 'lock', 'vote', 'miss', 'fingerTap', 'wheelTick', 'rxGood', 'rxOops', 'rxGreat']);
 
 export function sfx(name, ...args) {
+  buzz(BUZZ_FOR[name]);
   if (!enabled) return;
   const make = SOUNDS[name];
   if (!make || !audio()) return;
@@ -332,22 +388,44 @@ export function setSound(on) {
   if (enabled) sfx('toggleOn');
 }
 
+export function setVibrate(on) {
+  vibrateEnabled = !!on;
+  try { localStorage.setItem(VIBRATE_KEY, vibrateEnabled ? 'on' : 'off'); } catch { /* fine */ }
+  document.querySelectorAll('.sound-toggle').forEach(paintToggle);
+  if (vibrateEnabled) buzz('medium'); // a little buzz so you can feel it is back on
+}
+
 function paintToggle(b) {
   const full = b.dataset.style === 'full';
+  if (b.dataset.kind === 'vibrate') {
+    b.textContent = vibrateEnabled ? '📳 Vibration ON' : '📴 Vibration OFF';
+    b.setAttribute('aria-pressed', String(vibrateEnabled));
+    b.setAttribute('aria-label', vibrateEnabled ? 'Vibration is on. Tap to turn it off.' : 'Vibration is off. Tap to turn it on.');
+    return;
+  }
   b.textContent = full ? (enabled ? '🔊 Sound ON' : '🔇 Sound OFF') : (enabled ? '🔊' : '🔇');
   b.setAttribute('aria-pressed', String(enabled));
   b.setAttribute('aria-label', enabled ? 'Sound is on. Tap to mute.' : 'Sound is off. Tap to turn it on.');
 }
 
-// An ON/OFF button. 'full' shows text (main menu), 'icon' is a small round button (game headers).
-export function soundToggle(style = 'icon') {
+function makeToggle(kind, style, onClick) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `sound-toggle sound-toggle-${style}`;
   b.dataset.style = style;
-  b.addEventListener('click', () => setSound(!enabled));
+  b.dataset.kind = kind;
+  b.addEventListener('click', onClick);
   paintToggle(b);
   return b;
+}
+
+// ON/OFF buttons. 'full' shows text (main menu), 'icon' is a small round button (game headers).
+export function soundToggle(style = 'icon') {
+  return makeToggle('sound', style, () => setSound(!enabled));
+}
+
+export function vibrateToggle() {
+  return makeToggle('vibrate', 'full', () => setVibrate(!vibrateEnabled));
 }
 
 // ----- Automatic setup -----

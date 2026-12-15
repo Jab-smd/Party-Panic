@@ -21,10 +21,66 @@ export function screen(...children) {
   return s;
 }
 
-export function header(title, onBack) {
+// ----- Phone back button -----
+// The newest header on screen decides what the phone's back button does. Games where
+// leaving would lose progress pass { confirmLeave: true } and get an "are you sure?" first.
+let backTarget = null;   // { onBack, confirmLeave } or null on the main menu
+let closeDialog = null;  // closes the open dialog, if there is one
+
+export function header(title, onBack, { confirmLeave = false } = {}) {
+  backTarget = { onBack, confirmLeave };
   const h = el('div', 'mode-header');
   h.append(button('← Menu', onBack, 'ghost'), el('h2', 'mode-title', title), soundToggle('icon'));
   return h;
+}
+
+// Called by the main menu: back now means "leave the app".
+export function clearBack() {
+  backTarget = null;
+  if (closeDialog) closeDialog();
+}
+
+// Handles one press of the phone's back button. Returns false when there is nowhere
+// to go back to (main menu), so the caller can close the app.
+export function handleBack() {
+  if (closeDialog) { closeDialog(); return true; }          // back closes a dialog = "keep playing"
+  if (!backTarget) return false;
+  const { onBack, confirmLeave } = backTarget;
+  if (!confirmLeave) { onBack(); return true; }
+  confirmDialog({
+    title: 'Leave this game?',
+    text: 'The game in progress will be lost.',
+    yes: '← Back to menu',
+    no: 'Keep playing',
+    onYes: onBack,
+  });
+  return true;
+}
+
+// A small pop-up with two choices. Tapping outside it, or pressing back, picks "no".
+export function confirmDialog({ title, text, yes, no, onYes }) {
+  if (closeDialog) closeDialog();
+  const backdrop = el('div', 'dialog-backdrop');
+  const box = el('div', 'dialog');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', title);
+  const close = () => {
+    backdrop.remove();
+    if (closeDialog === close) closeDialog = null;
+  };
+  const noBtn = button(no, close, 'cyan');
+  box.append(
+    el('h3', 'center', title),
+    el('p', 'muted center', text),
+    noBtn,
+    button(yes, () => { close(); onYes(); }, 'ghost')
+  );
+  backdrop.append(box);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  document.body.append(backdrop);
+  closeDialog = close;
+  noBtn.focus();
 }
 
 export function panel(...children) {
@@ -60,9 +116,31 @@ export function pick(list) {
   return list[randomInt(list.length)];
 }
 
+// The last group of players is remembered on the phone, so the next game is one tap away.
+const PLAYERS_KEY = 'pp-players';
+
+function loadPlayers() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PLAYERS_KEY) || '[]');
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    return list.filter((n) => {
+      if (typeof n !== 'string' || !n.trim() || seen.has(n.toLowerCase())) return false;
+      seen.add(n.toLowerCase());
+      return true;
+    }).map(n => n.trim().slice(0, 12));
+  } catch { return []; }
+}
+
+function savePlayers(names) {
+  try { localStorage.setItem(PLAYERS_KEY, JSON.stringify(names)); } catch { /* private mode: just not remembered */ }
+}
+
 // A reusable "who is playing?" screen: type names, tap a name to remove it.
+// It starts filled with the last group (up to this game's maximum).
 export function playerSetup({ min = 2, max = 8, title, onStart }) {
-  const names = [];
+  const names = loadPlayers().slice(0, max);
+  let remembered = names.length > 0; // true until the list is changed
   const input = el('input', 'text-input');
   input.type = 'text';
   input.placeholder = 'Type a name';
@@ -70,19 +148,29 @@ export function playerSetup({ min = 2, max = 8, title, onStart }) {
   input.setAttribute('aria-label', 'Player name');
   const info = el('p', 'muted center');
   const chips = el('div', 'chips');
-  const startBtn = button('Start game ➜', () => onStart([...names]), 'primary');
+  const startBtn = button('Start game ➜', () => {
+    savePlayers(names);
+    onStart([...names]);
+  }, 'primary');
+  const clearBtn = button('Clear all names', () => { names.length = 0; remembered = false; render(); input.focus(); }, 'ghost');
 
   function render() {
     chips.replaceChildren(...names.map((name, i) => {
       const c = el('button', 'chip chip-on', `${name} ✕`);
       c.type = 'button';
-      c.addEventListener('click', () => { names.splice(i, 1); render(); });
+      c.setAttribute('aria-label', `Remove ${name}`);
+      c.addEventListener('click', () => { names.splice(i, 1); remembered = false; render(); });
       return c;
     }));
-    info.textContent = names.length < min
-      ? `Add at least ${min} player${min > 1 ? 's' : ''} (${names.length}/${max})`
-      : `${names.length} player${names.length > 1 ? 's' : ''} ready. Tap a name to remove it.`;
+    if (names.length < min) {
+      info.textContent = `Add at least ${min} player${min > 1 ? 's' : ''} (${names.length}/${max})`;
+    } else if (remembered) {
+      info.textContent = 'Same players as last time? Just tap Start!';
+    } else {
+      info.textContent = `${names.length} player${names.length > 1 ? 's' : ''} ready. Tap a name to remove it.`;
+    }
     startBtn.disabled = names.length < min;
+    clearBtn.hidden = names.length === 0;
   }
 
   function add() {
@@ -93,6 +181,7 @@ export function playerSetup({ min = 2, max = 8, title, onStart }) {
       return;
     }
     names.push(name);
+    remembered = false;
     input.value = '';
     render();
     input.focus();
@@ -101,7 +190,7 @@ export function playerSetup({ min = 2, max = 8, title, onStart }) {
   input.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
   const row = el('div', 'row');
   row.append(input, button('Add', add, 'cyan'));
-  const wrap = panel(el('h3', 'center', title), row, chips, info, startBtn);
+  const wrap = panel(el('h3', 'center', title), row, chips, info, startBtn, clearBtn);
   render();
   return wrap;
 }
